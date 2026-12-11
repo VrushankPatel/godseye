@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 
 const output = execFileSync('bash', ['./scripts/feed_audit.sh'], {
   encoding: 'utf8',
@@ -14,6 +15,14 @@ for (const line of output.split('\n')) {
   const [key, rawValue] = trimmed.split(/\s+/, 2);
   if (!key || !rawValue) continue;
   metrics.set(key, rawValue);
+}
+
+let globalPortsManifestCount = 0;
+try {
+  const portsManifest = JSON.parse(readFileSync(new URL('../public/manifests/maritime-ports.json', import.meta.url), 'utf8'));
+  globalPortsManifestCount = Number(portsManifest.recordCount) || portsManifest.ports?.length || 0;
+} catch {
+  // The coverage check below reports a missing or invalid manifest as a failure.
 }
 
 function toNumber(key) {
@@ -48,8 +57,8 @@ const checks = [
     pass: (toNumber('USGS_ALL_HOUR') || 0) >= 1,
   },
   {
-    label: 'Global ports feed availability',
-    pass: (toNumber('GLOBAL_PORTS_COUNT') || 0) >= 100,
+    label: 'Global ports manifest coverage',
+    pass: globalPortsManifestCount >= 100,
   },
 ];
 
